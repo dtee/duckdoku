@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>🦆 Duckdoku</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+  <h1>🦆 Duckdoku</h1>
+  <p class="subtitle">Place one duck per row, column &amp; pond — no touching!</p>
+
+  <div class="controls">
+    <select id="difficulty">
+      <option value="5">🐣 Tiny (5×5)</option>
+      <option value="6">🦆 Puddle (6×6)</option>
+      <option value="7">🌊 Ocean (7×7)</option>
+      <option value="8">🚢 Captain (8×8)</option>
+    </select>
+    <button id="btn-new">🔄 New Game</button>
+    <button id="btn-hint">💡 Hint</button>
+    <button id="btn-solve">🔍 Solve</button>
+    <button id="btn-clear">🧹 Clear</button>
+  </div>
+
+  <div class="info-bar">
+    <span>🦆 Ducks: <strong id="duckCount">0</strong> / <strong id="totalDucks">5</strong></span>
+    <span>⏱️ <strong id="timer">0:00</strong></span>
+  </div>
+
+  <div class="status-bar" id="statusBar"></div>
+  <div class="hint-msg" id="hintMsg"></div>
+
+  <div class="board-wrapper">
+    <div class="board" id="board"></div>
+  </div>
+
+  <div class="rules-panel">
+    <h3>📜 Rules</h3>
+    <ul>
+      <li>🦆 Place exactly <b>one duck per row</b></li>
+      <li>🦆 Place exactly <b>one duck per column</b></li>
+      <li>🎨 Place exactly <b>one duck per colored pond</b></li>
+      <li>🚫 <b>No two ducks may touch</b> (not even diagonally)</li>
+      <li>👆 Click to cycle: <b>empty → 🦆 → ✕ → ❓ → empty</b></li>
+      <li>🖱️ Right-click to toggle <b>✕</b> marks</li>
+    </ul>
+  </div>
+
+  <!-- Engine first, then UI, then app bootstrap -->
+  <script src="js/engine.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
