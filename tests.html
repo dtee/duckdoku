@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>🦆 Duckdoku — Tests</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'Segoe UI', system-ui, monospace;
+      background: #1a1a2e;
+      color: #e0e0e0;
+      padding: 20px;
+      max-width: 800px;
+      margin: 0 auto;
+    }
+    h1 { color: #4dd0e1; margin-bottom: 15px; }
+    .summary {
+      padding: 15px;
+      border-radius: 10px;
+      margin-bottom: 20px;
+      font-size: 1.1rem;
+    }
+    .summary.pass { background: rgba(76, 175, 80, 0.2); border: 1px solid #4caf50; }
+    .summary.fail { background: rgba(244, 67, 54, 0.2); border: 1px solid #f44336; }
+    .results { font-size: 0.9rem; line-height: 1.8; }
+    .section-title { color: #4dd0e1; font-weight: bold; margin-top: 15px; }
+  </style>
+</head>
+<body>
+  <h1>🦆 Duckdoku Test Suite</h1>
+  <div id="summary"></div>
+  <div class="results" id="results">Running tests...</div>
+
+  <script src="js/engine.js"></script>
+  <script src="js/tests.js"></script>
+  <script>
+    // Capture console output into the page
+    const resultsEl = document.getElementById('results');
+    const origLog = console.log, origErr = console.error;
+
+    function render() {
+      const r = printSummary();
+      const div = document.getElementById('summary');
+      div.className = 'summary ' + (r.failed === 0 ? 'pass' : 'fail');
+      div.innerHTML = `<strong>${r.passed}/${r.total} passed</strong>` +
+        (r.failed > 0 ? ` &nbsp; <span style="color:#f44336">${r.failed} failed</span>` : '');
+    }
+
+    console.log = function (...args) {
+      origLog.apply(console, args);
+      const line = args.map(a => typeof a === 'string' ? a : JSON.stringify(a)).join(' ');
+      if (line.startsWith('\n')) {
+        const div = document.createElement('div');
+        div.className = 'section-title';
+        div.textContent = line.replace(/\n/g, '').trim();
+        resultsEl.appendChild(div);
+      } else {
+        const div = document.createElement('div');
+        div.textContent = line;
+        resultsEl.appendChild(div);
+      }
+    };
+
+    console.error = function (...args) {
+      origErr.apply(console, args);
+      const line = args.map(a => typeof a === 'string' ? a : JSON.stringify(a)).join(' ');
+      const div = document.createElement('div');
+      div.textContent = line;
+      div.style.color = '#f44336';
+      resultsEl.appendChild(div);
+    };
+
+    // Tests already ran (tests.js executed synchronously)
+    // Just render the summary
+    setTimeout(render, 100);
+  </script>
+</body>
+</html>
