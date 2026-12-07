@@ -1,0 +1,13 @@
+# Godot
+godot/.godot/
+godot/export_presets.cfg
+godot/data_*/
+
+# C# / .NET
+godot/bin/
+godot/obj/
+godot/*.user
+godot/*.suo
+
+# OS
+.DS_Store
