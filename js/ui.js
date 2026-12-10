@@ -1,14 +1,63 @@
-// ==================== CELL STATES ====================
-const CELL_STATES = ['empty', 'duck', 'x', 'question'];
-
 // ==================== GAME STATE ====================
 let N = 5;
 let grid = [];           // region grid (N x N, values = region IDs)
 let solution = [];       // 2D boolean grid marking solution duck positions
-let playerBoard = [];    // N x N, values: 0=empty, 1=duck, 2=x, 3=question
+let playerBoard = [];    // N x N, values: 0=empty, 1=duck, 2=x
 let timerInterval = null;
 let seconds = 0;
 let gameWon = false;
+let showingBlockedRegionMessage = false;
+let mapStructure = null;
+
+function getAutoMarkedCells() {
+  const marked = new Set();
+  if (!document.getElementById('autoMarking').checked) return marked;
+
+  for (let r = 0; r < N; r++) {
+    for (let c = 0; c < N; c++) {
+      if (playerBoard[r][c] !== 1) continue;
+      for (let nr = 0; nr < N; nr++) marked.add(`${nr},${c}`);
+      for (let nc = 0; nc < N; nc++) marked.add(`${r},${nc}`);
+      for (let dr = -1; dr <= 1; dr++) {
+        for (let dc = -1; dc <= 1; dc++) {
+          const nr = r + dr, nc = c + dc;
+          if (nr >= 0 && nr < N && nc >= 0 && nc < N) marked.add(`${nr},${nc}`);
+        }
+      }
+    }
+  }
+  return marked;
+}
+
+function getBlockedRegions() {
+  const occupiedRows = new Set();
+  const occupiedCols = new Set();
+  const occupiedRegions = new Set();
+  const ducks = [];
+
+  for (let r = 0; r < N; r++) {
+    for (let c = 0; c < N; c++) {
+      if (playerBoard[r][c] !== 1) continue;
+      occupiedRows.add(r);
+      occupiedCols.add(c);
+      occupiedRegions.add(grid[r][c]);
+      ducks.push([r, c]);
+    }
+  }
+
+  const regionsWithCandidate = new Set();
+  for (let r = 0; r < N; r++) {
+    for (let c = 0; c < N; c++) {
+      const rid = grid[r][c];
+      if (occupiedRegions.has(rid) || occupiedRows.has(r) || occupiedCols.has(c)) continue;
+      const touchesDuck = ducks.some(([dr, dc]) => Math.abs(dr - r) <= 1 && Math.abs(dc - c) <= 1);
+      if (!touchesDuck) regionsWithCandidate.add(rid);
+    }
+  }
+
+  return new Set(Array.from({ length: N }, (_, rid) => rid)
+    .filter(rid => !occupiedRegions.has(rid) && !regionsWithCandidate.has(rid)));
+}
 
 // ==================== TIMER ====================
 function startTimer() {
@@ -41,6 +90,14 @@ function renderBoard() {
   board.style.gridTemplateColumns = `repeat(${N}, ${cellSize}px)`;
   board.style.gridTemplateRows = `repeat(${N}, ${cellSize}px)`;
   board.innerHTML = '';
+  const autoMarked = getAutoMarkedCells();
+  const blockedRegions = getBlockedRegions();
+  const regionsWithDucks = new Set();
+  for (let r = 0; r < N; r++) {
+    for (let c = 0; c < N; c++) {
+      if (playerBoard[r][c] === 1) regionsWithDucks.add(grid[r][c]);
+    }
+  }
 
   for (let r = 0; r < N; r++) {
     for (let c = 0; c < N; c++) {
@@ -52,16 +109,16 @@ function renderBoard() {
 
       const rid = grid[r][c];
       const color = REGION_COLORS[rid % REGION_COLORS.length];
+      cell.classList.add(regionsWithDucks.has(rid) ? 'region-solved' : 'region-needed');
+      if (blockedRegions.has(rid)) cell.classList.add('region-blocked');
       cell.style.background = color.bg;
       cell.style.border = `2px solid ${color.border}`;
 
       const state = playerBoard[r][c];
       if (state === 1) {
         cell.innerHTML = '<span class="duck">🦆</span>';
-      } else if (state === 2) {
+      } else if (state === 2 || autoMarked.has(`${r},${c}`)) {
         cell.innerHTML = '<span class="x-mark">✕</span>';
-      } else if (state === 3) {
-        cell.innerHTML = '<span class="question-mark">❓</span>';
       }
 
       cell.addEventListener('click', () => handleCellClick(r, c));
@@ -74,6 +131,7 @@ function renderBoard() {
     }
   }
 
+  checkConflicts();
   updateDuckCount();
   updateStatusBar();
 }
@@ -81,21 +139,39 @@ function renderBoard() {
 // ==================== INTERACTION ====================
 function handleCellClick(r, c) {
   if (gameWon) return;
-  playerBoard[r][c] = (playerBoard[r][c] + 1) % CELL_STATES.length;
-  checkConflicts();
+  const blockedBeforeMove = getBlockedRegions();
+  if (playerBoard[r][c] === 1) {
+    playerBoard[r][c] = 0;
+  } else if (playerBoard[r][c] === 2 || getAutoMarkedCells().has(`${r},${c}`)) {
+    playerBoard[r][c] = 1;
+  } else {
+    playerBoard[r][c] = 2;
+  }
+  const newlyBlocked = Array.from(getBlockedRegions()).filter(rid => !blockedBeforeMove.has(rid));
+  if (newlyBlocked.length > 0) {
+    const pondCount = newlyBlocked.length;
+    document.getElementById('hintMsg').textContent = `🚫 This move blocks ${pondCount === 1 ? 'a pond' : `${pondCount} ponds`}: every spot is ruled out by a duck's row, column, or neighboring cells.`;
+    showingBlockedRegionMessage = true;
+  } else if (showingBlockedRegionMessage) {
+    document.getElementById('hintMsg').textContent = '';
+    showingBlockedRegionMessage = false;
+  }
   renderBoard();
   if (checkWin()) {
     gameWon = true;
     clearInterval(timerInterval);
-    setTimeout(() => showWinScreen(), 300);
+    setTimeout(() => showWinScreen(false), 300);
   }
 }
 
 function handleRightClick(r, c) {
   if (gameWon) return;
-  // Toggle between empty and X on right-click
+  if (playerBoard[r][c] === 1) return;
   playerBoard[r][c] = playerBoard[r][c] === 2 ? 0 : 2;
-  checkConflicts();
+  if (showingBlockedRegionMessage) {
+    document.getElementById('hintMsg').textContent = '';
+    showingBlockedRegionMessage = false;
+  }
   renderBoard();
 }
 
@@ -245,6 +321,7 @@ function updateStatusBar() {
     <span class="status-item ${rowsOk ? 'ok' : rowsPartial ? 'warn' : ''}">📏 Rows: ${rowDucks.filter(x => x === 1).length}/${N}</span>
     <span class="status-item ${colsOk ? 'ok' : colsPartial ? 'warn' : ''}">📐 Cols: ${colDucks.filter(x => x === 1).length}/${N}</span>
     <span class="status-item ${regsOk ? 'ok' : regsPartial ? 'warn' : ''}">🎨 Ponds: ${regDucks.filter(x => x === 1).length}/${N}</span>
+    ${mapStructure ? `<span class="status-item map-structure">🧩 Map: ${mapStructure.difficulty}${mapStructure.requestedDifficulty && mapStructure.requestedDifficulty !== mapStructure.difficulty ? ` (target ${mapStructure.requestedDifficulty} unavailable)` : ''} · ${mapStructure.single} single · ${mapStructure.rowOnly} row-only · ${mapStructure.colOnly} col-only · ${mapStructure.multiAxis} multi-axis</span>` : ''}
   `;
 }
 
@@ -361,7 +438,7 @@ function solvePuzzle() {
   document.getElementById('hintMsg').textContent = '🔍 Solution revealed! Try again?';
   gameWon = true;
   clearInterval(timerInterval);
-  setTimeout(() => showWinScreen(), 500);
+  showWinScreen(true);
 }
 
 function clearBoard() {
@@ -375,7 +452,7 @@ function clearBoard() {
   renderBoard();
 }
 
-function showWinScreen() {
+function showWinScreen(solutionRevealed = false) {
   const cells = document.querySelectorAll('.cell');
   cells.forEach((cell, i) => {
     const r = Math.floor(i / N);
@@ -386,9 +463,12 @@ function showWinScreen() {
   const overlay = document.createElement('div');
   overlay.className = 'win-overlay';
   overlay.innerHTML = `
-    <h2>🎉 Quack-tastic!</h2>
-    <p>You found all ${N} ducks in ${formatTime(seconds)}!</p>
-    <button onclick="this.parentElement.remove(); newGame();">🦆 Play Again</button>
+    <div class="win-card">
+      <h2>${solutionRevealed ? '🔍 Solution revealed' : '🎉 Quack-tastic!'}</h2>
+      <p>${solutionRevealed ? 'The completed solution is on the board. Take your time to inspect it.' : `You found all ${N} ducks in ${formatTime(seconds)}!`}</p>
+      <button onclick="this.parentElement.parentElement.remove(); newGame();">🦆 Play Again</button>
+      <button class="inspect-button" onclick="this.parentElement.parentElement.remove();">Keep Looking</button>
+    </div>
   `;
   document.body.appendChild(overlay);
 }
@@ -396,11 +476,13 @@ function showWinScreen() {
 // ==================== NEW GAME ====================
 function newGame() {
   gameWon = false;
+  showingBlockedRegionMessage = false;
   N = parseInt(document.getElementById('difficulty').value);
+  const desiredMapDifficulty = document.getElementById('mapDifficulty').value;
   document.getElementById('hintMsg').textContent = '🔍 Generating puzzle...';
 
   setTimeout(() => {
-    const result = generatePuzzle(N);
+    const result = generatePuzzle(N, desiredMapDifficulty);
     if (!result) {
       document.getElementById('hintMsg').textContent = '😢 Could not generate puzzle. Try again!';
       return;
@@ -408,6 +490,7 @@ function newGame() {
 
     grid = result.regionGrid;
     solution = Array.from({ length: N }, () => Array(N).fill(false));
+    mapStructure = result.structure || scoreRegionStructure(N, grid);
     for (const [r, c] of result.solution) {
       solution[r][c] = true;
     }

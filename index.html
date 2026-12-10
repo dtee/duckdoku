@@ -13,15 +13,21 @@
 
   <div class="controls">
     <select id="difficulty">
-      <option value="5">🐣 Tiny (5×5)</option>
-      <option value="6">🦆 Puddle (6×6)</option>
-      <option value="7">🌊 Ocean (7×7)</option>
-      <option value="8">🚢 Captain (8×8)</option>
+      <option value="5">Board: 🐣 Tiny (5×5)</option>
+      <option value="6">Board: 🦆 Puddle (6×6)</option>
+      <option value="7">Board: 🌊 Ocean (7×7)</option>
+      <option value="8">Board: 🚢 Captain (8×8)</option>
+    </select>
+    <select id="mapDifficulty" aria-label="Map difficulty">
+      <option value="easy">Map: Easy</option>
+      <option value="medium" selected>Map: Medium</option>
+      <option value="hard">Map: Hard</option>
     </select>
     <button id="btn-new">🔄 New Game</button>
     <button id="btn-hint">💡 Hint</button>
     <button id="btn-solve">🔍 Solve</button>
     <button id="btn-clear">🧹 Clear</button>
+    <label class="auto-mark-toggle"><input type="checkbox" id="autoMarking"> Auto-mark rows, columns &amp; neighbors</label>
   </div>
 
   <div class="info-bar">
@@ -43,8 +49,9 @@
       <li>🦆 Place exactly <b>one duck per column</b></li>
       <li>🎨 Place exactly <b>one duck per colored pond</b></li>
       <li>🚫 <b>No two ducks may touch</b> (not even diagonally)</li>
-      <li>👆 Click to cycle: <b>empty → 🦆 → ✕ → ❓ → empty</b></li>
-      <li>🖱️ Right-click to toggle <b>✕</b> marks</li>
+      <li>👆 Click to cycle: <b>empty → ✕ → 🦆 → empty</b></li>
+      <li>✨ Optional auto-marking places ✕ in a duck’s row, column &amp; surrounding cells</li>
+      <li>🚫 A red pond highlight means every spot is blocked by the ducks already placed</li>
     </ul>
   </div>
 

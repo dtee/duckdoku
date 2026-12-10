@@ -68,6 +68,17 @@ h1 {
   color: #e0f7fa;
 }
 
+.auto-mark-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.9rem;
+  cursor: pointer;
+  user-select: none;
+}
+
+.auto-mark-toggle input { accent-color: #4dd0e1; }
+
 /* ==================== INFO BAR ==================== */
 .info-bar {
   display: flex;
@@ -148,6 +159,39 @@ h1 {
   position: relative;
 }
 
+/* Keep region colors recognizable while making ponds still needing a duck stand out. */
+.cell::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  transition: background-color 0.2s ease;
+}
+
+.cell.region-solved::before {
+  background: rgba(0, 0, 0, 0.38);
+}
+
+.cell.region-needed::before {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.cell.region-blocked {
+  outline: 3px solid #ff5252;
+  outline-offset: -3px;
+  z-index: 1;
+}
+
+.cell.region-blocked::before {
+  background: rgba(255, 45, 45, 0.42);
+}
+
+.cell > * {
+  position: relative;
+  z-index: 1;
+}
+
 .cell:hover {
   transform: scale(1.08);
   z-index: 2;
@@ -169,11 +213,6 @@ h1 {
   font-weight: bold;
 }
 
-.cell .question-mark {
-  color: rgba(255, 255, 100, 0.5);
-  font-size: calc(var(--cell-size, 64px) * 0.4);
-}
-
 .cell.hint-cell {
   animation: hintPulse 1s ease-in-out infinite;
   border-color: rgba(255, 235, 59, 0.8) !important;
@@ -182,7 +221,9 @@ h1 {
 
 .cell.conflict {
   animation: shake 0.5s ease;
-  border-color: rgba(255, 0, 0, 0.7) !important;
+  background: rgba(255, 45, 45, 0.55) !important;
+  border: 3px solid #ff5252 !important;
+  box-shadow: 0 0 14px rgba(255, 35, 35, 0.7);
 }
 
 .cell.fixed-duck {
@@ -233,18 +274,29 @@ h1 {
 .win-overlay {
   position: fixed;
   top: 0; left: 0; right: 0; bottom: 0;
-  background: rgba(0, 0, 0, 0.7);
+  background: transparent;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   z-index: 100;
-  backdrop-filter: blur(5px);
+  pointer-events: none;
   animation: fadeIn 0.5s ease;
 }
 
+.win-card {
+  max-width: min(420px, calc(100vw - 40px));
+  padding: 20px 24px;
+  border: 1px solid rgba(77, 208, 225, 0.45);
+  border-radius: 18px;
+  background: rgba(8, 18, 35, 0.94);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.45);
+  text-align: center;
+  pointer-events: auto;
+}
+
 .win-overlay h2 {
-  font-size: 3rem;
+  font-size: 1.7rem;
   margin-bottom: 10px;
   animation: popIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
 }
@@ -264,6 +316,12 @@ h1 {
   font-size: 1.1rem;
   cursor: pointer;
   transition: all 0.2s;
+}
+
+.win-overlay .inspect-button {
+  margin-left: 8px;
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.25);
 }
 
 .win-overlay button:hover {

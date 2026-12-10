@@ -1,14 +1,16 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
 namespace Duckdoku;
 
 /// <summary>
 /// Puzzle engine: generator, solver, uniqueness checker.
-/// Ported from the HTML/JS implementation.
+/// Pure logic, no Godot dependencies.
 /// </summary>
 public static class PuzzleEngine
 {
-    // ==================== UTILITIES ====================
-
-    static System.Random _rng = new();
+    static readonly Random _rng = new();
 
     public static void Shuffle<T>(List<T> arr)
     {
@@ -19,16 +21,16 @@ public static class PuzzleEngine
         }
     }
 
-    public static bool IsConnected(List<(int r, int c)> cells, int n)
+    public static bool IsConnected(List<(int r, int c)> cells)
     {
         if (cells.Count == 0) return true;
         var set = new HashSet<(int, int)>();
-        foreach (var (r, c) in cells) set.Add((r, c));
+        foreach (var cell in cells) set.Add((cell.r, cell.c));
 
         var visited = new HashSet<(int, int)>();
-        var queue = new Queue<(int r, int c)>();
-        queue.Enqueue(cells[0]);
-        visited.Add(cells[0]);
+        var queue = new Queue<(int, int)>();
+        queue.Enqueue((cells[0].r, cells[0].c));
+        visited.Add((cells[0].r, cells[0].c));
 
         while (queue.Count > 0)
         {
@@ -48,9 +50,6 @@ public static class PuzzleEngine
 
     // ==================== GENERATOR ====================
 
-    /// <summary>
-    /// Place N ducks: one per row, one per col, no two touch.
-    /// </summary>
     public static List<(int r, int c)>? PlaceRowColNonTouchingDucks(int n)
     {
         var positions = new int[n];
@@ -76,13 +75,10 @@ public static class PuzzleEngine
         }
 
         if (Backtrack(0))
-            return positions.Select((c, r) => (r, c)).ToList();
+            return Enumerable.Range(0, n).Select(r => (r, positions[r])).ToList();
         return null;
     }
 
-    /// <summary>
-    /// Grow connected regions from duck seeds using frontier BFS.
-    /// </summary>
     public static int[,]? GrowRegions(int n, List<(int r, int c)> ducks)
     {
         var grid = new int[n, n];
@@ -90,17 +86,15 @@ public static class PuzzleEngine
             for (int c = 0; c < n; c++)
                 grid[r, c] = -1;
 
-        var frontiers = new List<List<(int r, int c)>>(n);
+        var frontiers = new List<List<(int, int)>>(n);
         for (int i = 0; i < n; i++) frontiers.Add(new List<(int, int)>());
 
-        // Place seeds
         for (int i = 0; i < n; i++)
         {
             var (sr, sc) = ducks[i];
             grid[sr, sc] = i;
         }
 
-        // Seed frontiers
         for (int rid = 0; rid < n; rid++)
         {
             var (sr, sc) = ducks[rid];
@@ -119,7 +113,6 @@ public static class PuzzleEngine
         {
             iterations++;
 
-            // Collect all valid frontier candidates
             var candidates = new List<(int rid, int r, int c)>();
             for (int rid = 0; rid < n; rid++)
                 foreach (var (fr, fc) in frontiers[rid])
@@ -142,8 +135,7 @@ public static class PuzzleEngine
 
         if (totalAssigned < n * n) return null;
 
-        // Verify connectivity
-        var regionCells = new Dictionary<int, List<(int, int)>>();
+        var regionCells = new Dictionary<int, List<(int r, int c)>>();
         for (int r = 0; r < n; r++)
             for (int c = 0; c < n; c++)
             {
@@ -153,16 +145,13 @@ public static class PuzzleEngine
             }
 
         for (int rid = 0; rid < n; rid++)
-            if (!IsConnected(regionCells[rid], n)) return null;
+            if (!IsConnected(regionCells[rid])) return null;
 
         return grid;
     }
 
     // ==================== SOLVER ====================
 
-    /// <summary>
-    /// Solve using CSP with MRV heuristic.
-    /// </summary>
     public static List<(int r, int c)>? Solve(int n, int[,] regionGrid)
     {
         var rowOcc = new bool[n];
@@ -171,7 +160,7 @@ public static class PuzzleEngine
         var blocked = new HashSet<(int, int)>();
         var ducks = new (int r, int c)?[n];
 
-        var regionCells = new Dictionary<int, List<(int, int)>>();
+        var regionCells = new Dictionary<int, List<(int r, int c)>>();
         for (int r = 0; r < n; r++)
             for (int c = 0; c < n; c++)
             {
@@ -181,8 +170,8 @@ public static class PuzzleEngine
             }
 
         List<(int r, int c)> GetValidCells(int regionId) =>
-            regionCells[regionId].Where(([r, c]) =>
-                !rowOcc[r] && !colOcc[c] && !blocked.Contains((r, c))
+            regionCells[regionId].Where(cell =>
+                !rowOcc[cell.r] && !colOcc[cell.c] && !blocked.Contains((cell.r, cell.c))
             ).ToList();
 
         int SelectRegion()
@@ -237,9 +226,6 @@ public static class PuzzleEngine
         return null;
     }
 
-    /// <summary>
-    /// Count solutions up to a limit.
-    /// </summary>
     public static int CountSolutions(int n, int[,] regionGrid, int limit)
     {
         int count = 0;
@@ -248,7 +234,7 @@ public static class PuzzleEngine
         var regOcc = new bool[n];
         var blocked = new HashSet<(int, int)>();
 
-        var regionCells = new Dictionary<int, List<(int, int)>>();
+        var regionCells = new Dictionary<int, List<(int r, int c)>>();
         for (int r = 0; r < n; r++)
             for (int c = 0; c < n; c++)
             {
@@ -258,8 +244,8 @@ public static class PuzzleEngine
             }
 
         List<(int r, int c)> GetValidCells(int regionId) =>
-            regionCells[regionId].Where(([r, c]) =>
-                !rowOcc[r] && !colOcc[c] && !blocked.Contains((r, c))
+            regionCells[regionId].Where(cell =>
+                !rowOcc[cell.r] && !colOcc[cell.c] && !blocked.Contains((cell.r, cell.c))
             ).ToList();
 
         int SelectRegion()

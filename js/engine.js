@@ -1,13 +1,13 @@
 // ==================== CONSTANTS ====================
 const REGION_COLORS = [
-  { bg: 'rgba(0,150,136,0.35)', border: 'rgba(0,150,136,0.6)' },
-  { bg: 'rgba(156,39,176,0.3)', border: 'rgba(156,39,176,0.6)' },
-  { bg: 'rgba(255,152,0,0.3)', border: 'rgba(255,152,0,0.6)' },
-  { bg: 'rgba(244,67,54,0.3)', border: 'rgba(244,67,54,0.6)' },
-  { bg: 'rgba(33,150,243,0.3)', border: 'rgba(33,150,243,0.6)' },
-  { bg: 'rgba(76,175,80,0.3)', border: 'rgba(76,175,80,0.6)' },
-  { bg: 'rgba(255,87,34,0.3)', border: 'rgba(255,87,34,0.6)' },
-  { bg: 'rgba(121,85,72,0.35)', border: 'rgba(121,85,72,0.6)' },
+  { bg: 'rgba(231,111,81,0.48)', border: 'rgba(231,111,81,0.95)' }, // coral
+  { bg: 'rgba(39,125,161,0.48)', border: 'rgba(39,125,161,0.95)' }, // blue
+  { bg: 'rgba(67,170,139,0.48)', border: 'rgba(67,170,139,0.95)' }, // green
+  { bg: 'rgba(155,93,229,0.48)', border: 'rgba(155,93,229,0.95)' }, // purple
+  { bg: 'rgba(248,150,30,0.48)', border: 'rgba(248,150,30,0.95)' }, // orange
+  { bg: 'rgba(0,180,216,0.48)', border: 'rgba(0,180,216,0.95)' }, // cyan
+  { bg: 'rgba(241,91,181,0.48)', border: 'rgba(241,91,181,0.95)' }, // pink
+  { bg: 'rgba(238,200,54,0.48)', border: 'rgba(238,200,54,0.95)' }, // yellow
 ];
 
 // ==================== UTILITIES ====================
@@ -328,13 +328,51 @@ function countSolutions(n, regionGrid, limit) {
 
 // ==================== PUZZLE GENERATION ====================
 
+const MAP_DIFFICULTY_BANDS = {
+  easy: [0, 0.30],
+  medium: [0.30, 0.65],
+  hard: [0.65, 1]
+};
+
+/** Score region geometry from the amount of placement freedom it leaves. */
+function scoreRegionStructure(n, regionGrid) {
+  const regionCells = Array.from({ length: n }, () => []);
+  for (let r = 0; r < n; r++) {
+    for (let c = 0; c < n; c++) regionCells[regionGrid[r][c]].push([r, c]);
+  }
+
+  const counts = { single: 0, rowOnly: 0, colOnly: 0, multiAxis: 0 };
+  for (const cells of regionCells) {
+    const rows = new Set(cells.map(([r]) => r)).size;
+    const cols = new Set(cells.map(([, c]) => c)).size;
+    if (cells.length === 1) counts.single++;
+    else if (rows === 1) counts.rowOnly++;
+    else if (cols === 1) counts.colOnly++;
+    else counts.multiAxis++;
+  }
+
+  const score = (0.5 * (counts.rowOnly + counts.colOnly) + counts.multiAxis) / n;
+  const difficulty = score <= 0.30 ? 'easy' : score <= 0.65 ? 'medium' : 'hard';
+  return { ...counts, score, difficulty };
+}
+
+function distanceFromDifficultyBand(score, difficulty) {
+  const band = MAP_DIFFICULTY_BANDS[difficulty];
+  if (!band) return 0;
+  if (score < band[0]) return band[0] - score;
+  if (score > band[1]) return score - band[1];
+  return 0;
+}
+
 /**
- * Generate a valid Duckdoku puzzle with a unique solution.
+ * Generate a puzzle with a unique solution, preferring the requested map structure.
  */
-function generatePuzzle(n) {
+function generatePuzzle(n, desiredDifficulty = 'any') {
   // Scale attempts: larger grids need more tries to find unique solutions
   const maxAttempts = n <= 6 ? 400 : n <= 7 ? 800 : 2000;
   let fallback = null;
+  let bestUnique = null;
+  let bestDistance = Infinity;
 
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
     const ducks = placeRowColNonTouchingDucks(n);
@@ -342,19 +380,37 @@ function generatePuzzle(n) {
 
     const regionGrid = growRegions(n, ducks);
     if (!regionGrid) continue;
+    const structure = scoreRegionStructure(n, regionGrid);
 
     const sol = solveDuckdoku(n, regionGrid);
     if (!sol) continue;
 
-    // First solvable puzzle (fallback for larger grids)
-    if (!fallback) fallback = { regionGrid, solution: sol };
-
     // Verify uniqueness
     if (countSolutions(n, regionGrid, 2) !== 1) continue;
 
-    return { regionGrid, solution: sol };
+    const result = {
+      regionGrid,
+      solution: sol,
+      structure: desiredDifficulty === 'any'
+        ? structure
+        : { ...structure, requestedDifficulty: desiredDifficulty }
+    };
+    // Preserve a valid unique puzzle if the requested map band is unavailable.
+    if (!fallback) fallback = result;
+    if (desiredDifficulty === 'any') return result;
+
+    const distance = distanceFromDifficultyBand(structure.score, desiredDifficulty);
+    if (distance < bestDistance) {
+      bestUnique = result;
+      bestDistance = distance;
+    }
+    if (distance === 0) return result;
   }
 
-  // Fallback: return any solvable puzzle (multiple solutions OK)
-  return fallback;
+  // Prefer the closest unique map if the requested structural band was not found.
+  const selected = bestUnique || fallback;
+  if (selected && desiredDifficulty !== 'any') {
+    selected.structure = { ...selected.structure, requestedDifficulty: desiredDifficulty };
+  }
+  return selected;
 }
